@@ -1,0 +1,16 @@
+{
+  "name": "news-intelligence",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "News Intelligence & Sentiment Analytics: runs all services defined in services.yaml",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "test": "npm run test:backend && npm run test:frontend",
+    "test:backend": "cd backend && .venv\\Scripts\\python -m pytest",
+    "test:frontend": "npm --prefix frontend test"
+  },
+  "devDependencies": {
+    "yaml": "2.6.1"
+  }
+}

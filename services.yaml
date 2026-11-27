@@ -1,0 +1,55 @@
+# ---------------------------------------------------------------------------
+# News Intelligence Dashboard: local development services
+#
+# `npm run dev` (from the project root or from frontend/) reads this file and
+# starts every service below in dependency order, with prefixed logs.
+# Ctrl+C stops all of them. If any service crashes, the others are stopped too.
+#
+# Paths are relative to this file. Commands run in a shell inside `cwd`.
+# Use `command.windows` / `command.default` for platform-specific commands.
+# ---------------------------------------------------------------------------
+
+services:
+  backend:
+    description: FastAPI REST API (reads the Microsoft Fabric Gold layer)
+    cwd: backend
+    command:
+      windows: .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+      default: .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+    port: 8000 # must be free before start
+    env:
+      PYTHONUNBUFFERED: "1"
+    color: cyan
+    # Checked before anything starts; the hint explains how to fix a missing item.
+    requires:
+      - path: backend/.venv
+        hint: "Create the virtualenv: cd backend && python -m venv .venv && .venv\\Scripts\\pip install -r requirements.txt"
+      - path: backend/.env
+        hint: "Copy backend/.env.example to backend/.env and set FABRIC_SQL_SERVER / FABRIC_DATABASE"
+    ready:
+      url: http://127.0.0.1:8000/openapi.json # answers without touching Fabric
+      timeout_seconds: 60
+    links:
+      API docs (Swagger): http://127.0.0.1:8000/docs
+      Health check: http://127.0.0.1:8000/api/health
+
+  frontend:
+    description: React + Vite dashboard (proxies /api to the backend)
+    cwd: frontend
+    command: npm run dev:vite -- --port 5173 --strictPort
+    port: 5173
+    color: magenta
+    depends_on:
+      - backend # waits until the backend is ready
+    requires:
+      - path: frontend/node_modules
+        hint: "Install dependencies: cd frontend && npm install"
+    ready:
+      url: http://localhost:5173
+      timeout_seconds: 60
+    links:
+      Dashboard: http://localhost:5173
+
+settings:
+  # Stop every service when one exits unexpectedly.
+  stop_all_on_failure: true

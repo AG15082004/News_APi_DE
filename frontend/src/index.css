@@ -1,0 +1,90 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-canvas font-sans text-ink-900;
+    letter-spacing: -0.003em;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
+  }
+  ::selection {
+    background: rgba(0, 122, 255, 0.18);
+  }
+  :focus-visible {
+    @apply outline-none ring-4 ring-accent/25;
+  }
+}
+
+@layer components {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .field {
+    @apply h-9 w-full appearance-none rounded-[10px] border-0 bg-black/[0.045] px-3 text-[13px] text-ink-900 transition duration-200 ease-apple
+      placeholder:text-ink-500 hover:bg-black/[0.065] focus:bg-white focus:outline-none focus:ring-4 focus:ring-accent/20
+      disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  select.field {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%238e8e93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    padding-right: 2rem;
+  }
+  .btn {
+    @apply inline-flex h-9 select-none items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-medium transition duration-200 ease-apple
+      active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40;
+  }
+  .btn-ghost {
+    @apply btn text-ink-600 hover:bg-black/[0.05] hover:text-ink-900;
+  }
+  .btn-outline {
+    @apply btn bg-black/[0.05] text-ink-900 hover:bg-black/[0.08];
+  }
+  .btn-primary {
+    @apply btn bg-accent text-white hover:bg-accent-strong;
+  }
+  .eyebrow {
+    @apply text-[11px] font-medium text-ink-500;
+  }
+  .glass {
+    @apply bg-white/70 backdrop-blur-2xl backdrop-saturate-[1.8];
+  }
+  /* Staggered entrance for grids of cards. */
+  .stagger > * {
+    @apply animate-rise;
+  }
+  .stagger > *:nth-child(2) { animation-delay: 40ms; }
+  .stagger > *:nth-child(3) { animation-delay: 80ms; }
+  .stagger > *:nth-child(4) { animation-delay: 120ms; }
+  .stagger > *:nth-child(5) { animation-delay: 160ms; }
+  .stagger > *:nth-child(6) { animation-delay: 200ms; }
+  .stagger > *:nth-child(7) { animation-delay: 240ms; }
+  .stagger > *:nth-child(8) { animation-delay: 280ms; }
+}
+
+/* Recharts: no focus outline on SVG wrappers. */
+.recharts-wrapper:focus,
+.recharts-surface:focus,
+.recharts-sector:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
