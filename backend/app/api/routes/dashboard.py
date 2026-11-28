@@ -9,6 +9,7 @@ from app.schemas.common import ERROR_RESPONSES
 from app.schemas.dashboard import (
     CategoriesResponse,
     ConfidenceResponse,
+    FreshnessResponse,
     OverviewResponse,
     SourcesResponse,
     TrendsResponse,
@@ -24,6 +25,15 @@ Dashboard = Annotated[DashboardService, Depends(get_dashboard_service)]
 @router.get("/overview", response_model=OverviewResponse, summary="Headline KPIs")
 def overview(filters: Filters, service: Dashboard) -> OverviewResponse:
     return service.overview(filters)
+
+
+@router.get(
+    "/freshness",
+    response_model=FreshnessResponse,
+    summary="Latest pipeline batch / data version (poll to detect new records)",
+)
+def freshness(service: Dashboard) -> FreshnessResponse:
+    return service.freshness()
 
 
 @router.get("/trends", response_model=TrendsResponse, summary="Article volume and sentiment over time")

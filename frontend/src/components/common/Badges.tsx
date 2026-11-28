@@ -56,6 +56,19 @@ export function ConfidenceBadge({
   );
 }
 
+/** Marks an article that arrived in the latest pipeline run. */
+export function NewBadge({ show }: { show?: boolean }) {
+  if (!show) return null;
+  return (
+    <span
+      className="ml-1.5 inline-flex translate-y-[-1px] items-center rounded-full bg-accent-soft px-1.5 py-px align-middle text-[10px] font-semibold uppercase tracking-wide text-accent-strong"
+      title="Arrived in the latest pipeline run"
+    >
+      New
+    </span>
+  );
+}
+
 export function CategoryChips({ categories, max = 2 }: { categories: string[]; max?: number }) {
   if (!categories.length) return <span className="text-xs text-ink-400">—</span>;
   const shown = categories.slice(0, max);

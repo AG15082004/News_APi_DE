@@ -18,6 +18,8 @@ AuthMode = Literal["auto", "service_principal", "azure_cli", "interactive"]
 _SERVER_RE = re.compile(r"^[A-Za-z0-9.\-]+$")
 _DATABASE_RE = re.compile(r"^[A-Za-z0-9_\- ]+$")
 _TABLE_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$")
+_GUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+_ONELAKE_PATH_RE = re.compile(r"^[A-Za-z0-9_]+(/[A-Za-z0-9_]+)*$")
 
 
 class Settings(BaseSettings):
@@ -39,6 +41,17 @@ class Settings(BaseSettings):
     fabric_sql_server: str = ""
     fabric_database: str = ""
     fabric_gold_table: str = "dbo.gnews_gold_sentiment"
+
+    # --- OneLake (Gold `categories` array) ----------------------------------
+    # The SQL endpoint does not expose Spark array columns, so `categories` is read from the Gold
+    # table's Delta files in OneLake (via OPENROWSET) when workspace and lakehouse IDs are set.
+    fabric_workspace_id: str = ""
+    fabric_lakehouse_id: str = ""
+    onelake_endpoint: str = "onelake.dfs.fabric.microsoft.com"
+    # Folder of the Gold table under the lakehouse; default Tables/<schema>/<table>.
+    onelake_table_path: str = ""
+    onelake_categories_enabled: bool = True
+    category_refresh_seconds: int = Field(900, ge=30, le=86400)
 
     # --- Microsoft Entra authentication ------------------------------------
     # auto: service principal when AZURE_CLIENT_ID/SECRET/TENANT are set, else Azure CLI.
@@ -101,6 +114,30 @@ class Settings(BaseSettings):
             raise ValueError("FABRIC_GOLD_TABLE must look like schema.table")
         return value
 
+    @field_validator("fabric_workspace_id", "fabric_lakehouse_id")
+    @classmethod
+    def _validate_guid(cls, value: str) -> str:
+        value = value.strip()
+        if value and not _GUID_RE.match(value):
+            raise ValueError("FABRIC_WORKSPACE_ID / FABRIC_LAKEHOUSE_ID must be GUIDs")
+        return value.lower()
+
+    @field_validator("onelake_endpoint")
+    @classmethod
+    def _validate_onelake_endpoint(cls, value: str) -> str:
+        value = value.strip().removeprefix("https://").rstrip("/")
+        if not _SERVER_RE.match(value):
+            raise ValueError("ONELAKE_ENDPOINT must be a host name")
+        return value
+
+    @field_validator("onelake_table_path")
+    @classmethod
+    def _validate_onelake_path(cls, value: str) -> str:
+        value = value.strip().strip("/")
+        if value and not _ONELAKE_PATH_RE.match(value):
+            raise ValueError("ONELAKE_TABLE_PATH must look like Tables/dbo/table_name")
+        return value
+
     @model_validator(mode="after")
     def _validate_thresholds(self) -> "Settings":
         if not (self.confidence_very_high > self.confidence_high > self.confidence_medium):
@@ -130,6 +167,21 @@ class Settings(BaseSettings):
             schema, table = self.fabric_gold_table.split(".", 1)
             return schema, table
         return "dbo", self.fabric_gold_table
+
+    @property
+    def onelake_categories_configured(self) -> bool:
+        return bool(
+            self.onelake_categories_enabled
+            and self.fabric_workspace_id
+            and self.fabric_lakehouse_id
+            and self.resolved_auth_mode != "interactive"  # needs a reusable token for OneLake
+        )
+
+    @property
+    def onelake_table_url(self) -> str:
+        schema, table = self.table_parts
+        path = self.onelake_table_path or f"Tables/{schema}/{table}"
+        return f"https://{self.onelake_endpoint}/{self.fabric_workspace_id}/{self.fabric_lakehouse_id}/{path}"
 
     def configuration_problems(self) -> list[str]:
         """Human-readable list of missing settings. Never includes secret values."""

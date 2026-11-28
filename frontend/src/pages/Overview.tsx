@@ -9,7 +9,7 @@ import { SentimentDonut } from '../components/charts/SentimentDonut';
 import { SentimentTrendChart, VolumeTrendChart } from '../components/charts/TrendCharts';
 import { AnimatedNumber } from '../components/common/AnimatedNumber';
 import { Card } from '../components/common/Card';
-import { DataState, EmptyState, ErrorState, Skeleton } from '../components/common/States';
+import { DataState, EmptyState, ErrorState, Spinner } from '../components/common/States';
 import { KpiCard } from '../components/dashboard/KpiCard';
 import { useArticles, useCategories, useOverview, useSources, useTrends } from '../hooks/useDashboardData';
 import { filtersToSearch, useFilters } from '../hooks/useFilters';
@@ -107,11 +107,7 @@ export default function Overview() {
         </Card>
         <Card title="Sentiment Mix">
           {loading ? (
-            <div className="flex flex-col items-center gap-4">
-              <Skeleton className="h-44 w-44 rounded-full" />
-              <Skeleton className="h-3 w-full" />
-              <Skeleton className="h-3 w-full" />
-            </div>
+            <Spinner label="Loading sentiment mix" height={260} />
           ) : o && o.positive_articles + o.negative_articles + o.neutral_articles > 0 ? (
             <SentimentDonut
               data={[
@@ -173,13 +169,7 @@ export default function Overview() {
       >
         <DataState
           query={latest}
-          skeleton={
-            <div className="space-y-3">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-9 w-full" />
-              ))}
-            </div>
-          }
+          skeleton={<Spinner label="Loading latest articles" height={240} />}
           isEmpty={(d) => d.items.length === 0}
         >
           {(d) => <LatestArticlesTable items={d.items} showCategories={showCategories} onSelect={(a) => setSelected(a.id)} />}

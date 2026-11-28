@@ -7,6 +7,7 @@ import type {
   ConfidenceResponse,
   Filters,
   FiltersResponse,
+  FreshnessResponse,
   Granularity,
   HealthResponse,
   OverviewResponse,
@@ -97,6 +98,7 @@ export interface ArticleQuery extends Filters {
 export const api = {
   health: (signal?: AbortSignal) => request<HealthResponse>('/health', {}, signal),
   filters: (signal?: AbortSignal) => request<FiltersResponse>('/filters', {}, signal),
+  freshness: (signal?: AbortSignal) => request<FreshnessResponse>('/dashboard/freshness', {}, signal),
   overview: (f: Filters, signal?: AbortSignal) => request<OverviewResponse>('/dashboard/overview', { ...f }, signal),
   trends: (f: Filters, granularity: Granularity = 'day', signal?: AbortSignal) =>
     request<TrendsResponse>('/dashboard/trends', { ...f, granularity }, signal),

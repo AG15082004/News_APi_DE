@@ -11,6 +11,12 @@ Verified Gold schema (Fabric SQL endpoint, lk_News):
     *_score float · sentiment_processed_at datetime2 · collation Latin1_General_100_BIN2_UTF8 (case-sensitive)
     `categories` is a Spark array<string> and is NOT exposed by the SQL endpoint; the Gold notebook
     publishes `categories_json` (to_json(categories)) which is read with OPENJSON when present.
+    Otherwise the backend reads `categories` from the Gold Delta files in OneLake (app.database.onelake)
+    and passes it as one JSON parameter, joined on normalized_url through the `category_map` CTE.
+
+New records: the Fabric pipeline runs daily and stamps every row with `source_batch_id`
+(YYYYMMDD_HHMMSS_ffffff, so it sorts chronologically). Articles whose current version belongs to the
+latest batch are flagged `is_new`. Without that column the batch falls back to `sentiment_processed_at`.
 """
 
 from __future__ import annotations
@@ -77,20 +83,51 @@ class Query:
 class GoldQueries:
     """Builds SQL against a table expression (a quoted table name, or a derived table in tests)."""
 
-    def __init__(self, table_sql: str, *, has_categories_json: bool, thresholds: Thresholds | None = None) -> None:
+    def __init__(
+        self,
+        table_sql: str,
+        *,
+        has_categories_json: bool,
+        thresholds: Thresholds | None = None,
+        has_source_batch_id: bool = False,
+        category_map_json: str | None = None,
+    ) -> None:
         self.table_sql = table_sql
-        self.has_categories_json = has_categories_json
+        # A categories_json column wins; otherwise use the OneLake category map when one is supplied.
+        self.category_map_json = None if has_categories_json else category_map_json
+        self.has_categories_json = has_categories_json or self.category_map_json is not None
+        self.has_source_batch_id = has_source_batch_id
         self.thresholds = thresholds or Thresholds()
 
     # ------------------------------------------------------------------ base
     def _base(self, filters: ArticleFilters | None) -> Query:
-        categories_expr = (
-            "CASE WHEN ISJSON(g.categories_json) = 1 THEN g.categories_json END"
-            if self.has_categories_json
-            else "CAST(NULL AS varchar(8000))"
+        params: list[Any] = []
+        prefix = "WITH "
+        join = ""
+        if self.category_map_json is not None:
+            categories_expr = "cm.categories_json"
+            prefix = """WITH category_map AS (
+    SELECT m.normalized_url, m.categories_json
+    FROM OPENJSON(?) WITH (
+        normalized_url varchar(4000) '$.u',
+        categories_json nvarchar(max) '$.c' AS JSON
+    ) AS m
+),
+"""
+            join = "\n    LEFT JOIN category_map AS cm ON cm.normalized_url = g.normalized_url"
+            params.append(self.category_map_json)
+        elif self.has_categories_json:
+            categories_expr = "CASE WHEN ISJSON(g.categories_json) = 1 THEN g.categories_json END"
+        else:
+            categories_expr = "CAST(NULL AS varchar(8000))"
+        # Style 121 (yyyy-mm-dd hh:mi:ss.mmm) sorts chronologically as text.
+        batch_expr = (
+            "NULLIF(LTRIM(RTRIM(g.source_batch_id)), '')"
+            if self.has_source_batch_id
+            else "CONVERT(varchar(30), g.sentiment_processed_at, 121)"
         )
         sql = f"""
-WITH current_articles AS (
+{prefix}current_articles AS (
     SELECT
         g.normalized_url,
         g.title,
@@ -106,11 +143,12 @@ WITH current_articles AS (
         g.sentiment_model,
         g.sentiment_processed_at,
         {categories_expr} AS categories_json,
+        {batch_expr} AS batch_id,
         ROW_NUMBER() OVER (
             PARTITION BY g.normalized_url
             ORDER BY g.sentiment_processed_at DESC, g.record_hash DESC
         ) AS version_rank
-    FROM {self.table_sql} AS g
+    FROM {self.table_sql} AS g{join}
     WHERE g.is_current = 1
       AND g.normalized_url IS NOT NULL
       AND LTRIM(RTRIM(g.normalized_url)) <> ''
@@ -129,13 +167,14 @@ articles AS (
             WHEN 'NEGATIVE' THEN ca.negative_score
             WHEN 'NEUTRAL' THEN ca.neutral_score
         END AS confidence,
-        ca.positive_score - ca.negative_score AS sentiment_score
+        ca.positive_score - ca.negative_score AS sentiment_score,
+        -- Window functions run after WHERE, so this is the latest batch among current articles.
+        CASE WHEN ca.batch_id IS NOT NULL AND ca.batch_id = MAX(ca.batch_id) OVER () THEN 1 ELSE 0 END AS is_new
     FROM current_articles AS ca
     WHERE ca.version_rank = 1
 ),
 filtered AS (
     SELECT * FROM articles AS a WHERE 1 = 1"""
-        params: list[Any] = []
         f = filters or ArticleFilters()
         if f.start_date:
             sql += "\n      AND a.published_at >= ?"
@@ -192,7 +231,7 @@ filtered AS (
     _ARTICLE_COLUMNS = """
     article_id, normalized_url, title, LEFT(description, 400) AS description, published_at,
     source_name, source_url, source_country, categories_json, sentiment, is_classified,
-    positive_score, negative_score, neutral_score, confidence, sentiment_score"""
+    positive_score, negative_score, neutral_score, confidence, sentiment_score, is_new"""
 
     # --------------------------------------------------------------- dashboard
     def overview(self, filters: ArticleFilters) -> Query:
@@ -211,7 +250,8 @@ SELECT
     COUNT(DISTINCT source_country) AS unique_countries,
     MIN(published_at) AS min_published_at,
     MAX(published_at) AS max_published_at,
-    MAX(sentiment_processed_at) AS last_processed_at
+    MAX(sentiment_processed_at) AS last_processed_at,
+    COUNT(DISTINCT CASE WHEN is_new = 1 THEN normalized_url END) AS new_articles
 FROM filtered;""",
         )
 
@@ -360,10 +400,25 @@ OFFSET ? ROWS FETCH NEXT ? ROWS ONLY;""",
             """
 SELECT article_id, normalized_url, title, description, published_at, source_name, source_url,
        source_country, categories_json, sentiment, is_classified, positive_score, negative_score,
-       neutral_score, confidence, sentiment_score, sentiment_model, sentiment_processed_at
+       neutral_score, confidence, sentiment_score, sentiment_model, sentiment_processed_at, is_new
 FROM filtered
 WHERE article_id = ?;""",
             [article_id.upper()],
+        )
+
+    # --------------------------------------------------------------- freshness
+    def data_version(self) -> Query:
+        """Unfiltered snapshot used to detect when the pipeline has delivered a new batch."""
+        return self._with(
+            None,
+            """
+SELECT
+    MAX(batch_id) AS latest_batch_id,
+    MAX(sentiment_processed_at) AS last_processed_at,
+    MAX(published_at) AS max_published_at,
+    COUNT(*) AS total_articles,
+    COALESCE(SUM(is_new), 0) AS new_articles
+FROM articles;""",
         )
 
     # --------------------------------------------------------------- filters

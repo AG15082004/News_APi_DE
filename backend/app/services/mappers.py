@@ -89,6 +89,7 @@ def to_article(row: dict[str, Any], thresholds: Thresholds) -> ArticleSummary:
         confidence=confidence,
         confidence_level=confidence_level(confidence, thresholds),
         sentiment_score=as_float(row.get("sentiment_score")) if classified else None,
+        is_new=bool(row.get("is_new")),
     )
 
 

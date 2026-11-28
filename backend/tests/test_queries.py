@@ -94,3 +94,25 @@ def test_trend_granularities():
 def test_confidence_thresholds_are_parameters():
     query = q().confidence_summary(ArticleFilters())
     assert query.params == [0.90, 0.75, 0.60]
+
+
+# --------------------------------------------------------------------------- new records / freshness
+
+
+def test_latest_batch_flags_new_articles_using_source_batch_id():
+    sql = GoldQueries(TABLE, has_categories_json=False, has_source_batch_id=True).overview(ArticleFilters()).sql
+    assert "g.source_batch_id" in sql
+    assert "MAX(ca.batch_id) OVER ()" in sql
+    assert "AS new_articles" in sql
+
+
+def test_batch_falls_back_to_processed_timestamp_without_batch_column():
+    sql = q().data_version().sql
+    assert "source_batch_id" not in sql
+    assert "CONVERT(varchar(30), g.sentiment_processed_at, 121)" in sql
+    assert "MAX(batch_id) AS latest_batch_id" in sql
+
+
+def test_article_queries_return_is_new():
+    assert "is_new" in q().article_page(ArticleFilters(), "published_at", "desc", 0, 20).sql.split("FROM filtered")[0][-400:]
+    assert "is_new" in q().article_by_id("ab").sql

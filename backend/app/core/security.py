@@ -16,6 +16,7 @@ from app.core.logging import get_logger
 logger = get_logger(__name__)
 
 SQL_TOKEN_SCOPE = "https://database.windows.net/.default"
+STORAGE_TOKEN_SCOPE = "https://storage.azure.com/.default"  # OneLake (ADLS Gen2 API)
 SQL_COPT_SS_ACCESS_TOKEN = 1256  # msodbcsql pre-connect attribute for an Entra access token
 _TOKEN_REFRESH_MARGIN_SECONDS = 300
 
@@ -53,13 +54,12 @@ def configure_tls(settings: Settings) -> None:
 
 
 class TokenProvider:
-    """Thread-safe cache around an azure-identity credential for the Fabric SQL scope."""
+    """Thread-safe cache around an azure-identity credential (Fabric SQL scope by default)."""
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
         self._credential = None
-        self._token: str | None = None
-        self._expires_on: float = 0.0
+        self._tokens: dict[str, tuple[str, float]] = {}
         self._lock = threading.Lock()
 
     def _build_credential(self):
@@ -87,14 +87,15 @@ class TokenProvider:
             )
         raise ConfigurationError(f"Auth mode '{mode}' does not use token-based authentication.")
 
-    def get_token(self) -> str:
+    def get_token(self, scope: str = SQL_TOKEN_SCOPE) -> str:
         with self._lock:
-            if self._token and time.time() < self._expires_on - _TOKEN_REFRESH_MARGIN_SECONDS:
-                return self._token
+            cached = self._tokens.get(scope)
+            if cached and time.time() < cached[1] - _TOKEN_REFRESH_MARGIN_SECONDS:
+                return cached[0]
             if self._credential is None:
                 self._credential = self._build_credential()
             try:
-                access = self._credential.get_token(SQL_TOKEN_SCOPE)
+                access = self._credential.get_token(scope)
             except ConfigurationError:
                 raise
             except Exception as exc:
@@ -108,9 +109,8 @@ class TokenProvider:
                     else "Check the app registration's tenant, client ID, secret expiry and workspace access."
                 )
                 raise DatabaseAuthenticationError(details=[hint]) from None
-            self._token = access.token
-            self._expires_on = float(access.expires_on)
-            return self._token
+            self._tokens[scope] = (access.token, float(access.expires_on))
+            return access.token
 
     def get_token_struct(self) -> bytes:
         """Token encoded the way msodbcsql expects for SQL_COPT_SS_ACCESS_TOKEN."""

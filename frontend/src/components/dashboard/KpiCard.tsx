@@ -2,7 +2,7 @@ import clsx from 'clsx';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { InfoTip } from '../common/InfoTip';
-import { Skeleton } from '../common/States';
+import { Spinner } from '../common/States';
 
 const tones = {
   ink: { icon: 'bg-ink-900 text-white', bar: 'bg-ink-900' },
@@ -36,10 +36,7 @@ export function KpiCard({ label, value, icon: Icon, tone = 'ink', caption, share
         </p>
       </div>
       {loading ? (
-        <>
-          <Skeleton className="mt-4 h-9 w-24" />
-          <Skeleton className="mt-2 h-3 w-20" />
-        </>
+        <Spinner label={`Loading ${label}`} size="sm" className="mt-4 h-14 !justify-start" />
       ) : (
         <>
           <p className="tabular mt-4 truncate font-display text-[32px] font-semibold leading-none tracking-tight text-ink-900">{value}</p>

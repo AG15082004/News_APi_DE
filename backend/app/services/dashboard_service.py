@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from app.database.queries import ArticleFilters
 from app.schemas.common import DateRange
 from app.schemas.dashboard import (
@@ -8,6 +10,7 @@ from app.schemas.dashboard import (
     ConfidenceLevelCounts,
     ConfidenceResponse,
     ConfidenceThresholds,
+    FreshnessResponse,
     HistogramBin,
     OverviewResponse,
     SentimentAverages,
@@ -60,10 +63,39 @@ class DashboardService:
                     max_date=as_date(row.get("max_published_at")),
                 ),
                 last_processed_at=row.get("last_processed_at"),
+                new_articles=as_int(row.get("new_articles")),
                 filters=applied(filters),
             )
 
         return self.repo.cached(("overview", filters.cache_key()), load)
+
+    def freshness(self) -> FreshnessResponse:
+        """Latest data version; when it moves, the response cache is cleared so other endpoints refresh."""
+        row = self.repo.freshness_cache.get_or_set(
+            "version", lambda: self.repo.fetch_one(self.repo.queries().data_version())
+        )
+        batch = row.get("latest_batch_id")
+        processed = row.get("last_processed_at")
+        total = as_int(row.get("total_articles"))
+        # Batch + last processing time + row count: changes on new batches, reprocessing or deletions.
+        # The category flag makes open dashboards refresh once categories_json becomes available.
+        version = "|".join([
+            str(batch or ""),
+            processed.isoformat() if processed else "",
+            str(total),
+            "cat" if self.repo.has_categories_json() else "nocat",
+        ])
+        changed = self.repo.observe_data_version(version)
+        return FreshnessResponse(
+            data_version=version if (batch or processed or total) else None,
+            latest_batch_id=str(batch) if batch is not None else None,
+            last_processed_at=processed,
+            max_published_at=as_date(row.get("max_published_at")),
+            total_articles=total,
+            new_articles=as_int(row.get("new_articles")),
+            changed=changed,
+            checked_at=datetime.now(timezone.utc),
+        )
 
     def trends(self, filters: ArticleFilters, granularity: str) -> TrendsResponse:
         def load() -> TrendsResponse:

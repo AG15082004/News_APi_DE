@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { Filters, Sentiment } from '../types/api';
 import { isDatePreset, resolvePreset, type DatePreset } from '../utils/dateRange';
+import { useCalendarDay } from './useCalendarDay';
 
 const FILTER_KEYS = ['start_date', 'end_date', 'category', 'sentiment', 'source', 'country', 'search'] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
@@ -30,6 +31,8 @@ function readPreset(params: URLSearchParams): DatePreset {
 export function useFilters() {
   const [params, setParams] = useSearchParams();
   const datePreset = readPreset(params);
+  // Relative presets ("Today", "Yesterday", ...) roll over at local midnight even if the tab stays open.
+  const today = useCalendarDay();
 
   const filters: Filters = useMemo(() => {
     const f: Filters = {};
@@ -52,7 +55,7 @@ export function useFilters() {
       Object.assign(f, resolvePreset(datePreset));
     }
     return f;
-  }, [params, datePreset]);
+  }, [params, datePreset, today]);
 
   const update = useCallback(
     (mutate: (next: URLSearchParams) => void) => {

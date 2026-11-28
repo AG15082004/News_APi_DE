@@ -7,7 +7,7 @@ import { AppLayout } from './AppLayout';
 
 vi.mock('../../services/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../services/api')>();
-  return { ...actual, api: { ...actual.api, filters: vi.fn(), health: vi.fn(), overview: vi.fn() } };
+  return { ...actual, api: { ...actual.api, filters: vi.fn(), health: vi.fn(), overview: vi.fn(), freshness: vi.fn().mockResolvedValue({ data_version: null, latest_batch_id: null, last_processed_at: null, max_published_at: null, total_articles: 0, new_articles: 0, changed: false, checked_at: '2026-01-01T00:00:00Z' }) } };
 });
 
 const mocked = vi.mocked(api);

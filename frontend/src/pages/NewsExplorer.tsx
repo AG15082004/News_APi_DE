@@ -4,7 +4,7 @@ import { ArticleDetailDrawer } from '../components/articles/ArticleDetailDrawer'
 import { ArticleTable } from '../components/articles/ArticleTable';
 import { Pagination } from '../components/articles/Pagination';
 import { Card } from '../components/common/Card';
-import { EmptyState, ErrorState, Skeleton } from '../components/common/States';
+import { EmptyState, ErrorState, Spinner } from '../components/common/States';
 import { useArticles, useFilterOptions } from '../hooks/useDashboardData';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { useFilters } from '../hooks/useFilters';
@@ -24,13 +24,9 @@ const SORT_OPTIONS: Array<{ value: SortBy; label: string }> = [
 const SORT_VALUES = new Set(SORT_OPTIONS.map((o) => o.value));
 const PAGE_SIZES = new Set([10, 20, 50, 100]);
 
-function TableSkeleton() {
+function TableLoader() {
   return (
-    <div className="space-y-2 px-5 py-4" role="status" aria-label="Loading articles">
-      {Array.from({ length: 8 }).map((_, i) => (
-        <Skeleton key={i} className="h-11 w-full" />
-      ))}
-    </div>
+    <Spinner label="Loading articles" className="py-24" />
   );
 }
 
@@ -161,7 +157,7 @@ export default function NewsExplorer() {
         </div>
 
         {query.isLoading && !data ? (
-          <TableSkeleton />
+          <TableLoader />
         ) : query.error && !data ? (
           <ErrorState error={query.error} onRetry={() => query.refetch()} />
         ) : data && data.items.length === 0 ? (

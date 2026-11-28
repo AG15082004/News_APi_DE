@@ -331,3 +331,46 @@ def test_production_hides_error_details_and_internal_names(make_client, fake_db)
     assert "Fabric" not in response.text
     health = make_client(environment="production", fabric_sql_server="").get("/api/health").json()
     assert health["database"]["details"] == []
+
+
+# --------------------------------------------------------------------------- freshness / new records
+
+
+def _version_row(batch: str, total: int, new: int):
+    return [{
+        "latest_batch_id": batch,
+        "last_processed_at": datetime(2026, 11, 27, 18, 34),
+        "max_published_at": date(2026, 11, 27),
+        "total_articles": total,
+        "new_articles": new,
+    }]
+
+
+def test_freshness_detects_new_batch_and_clears_cache(make_client, fake_db):
+    client = make_client(cache_ttl_seconds=600)
+    repo = client.app.state.repository
+    fake_db.on(r"MAX\(batch_id\) AS latest_batch_id", _version_row("20261127_183131_1", 132, 62))
+
+    first = client.get("/api/dashboard/freshness").json()
+    assert first["latest_batch_id"] == "20261127_183131_1"
+    assert first["new_articles"] == 62
+    assert first["changed"] is False  # first observation is the baseline
+
+    repo.cache.get_or_set("sentinel", lambda: 1)
+    repo.freshness_cache.clear()
+    fake_db.on(r"MAX\(batch_id\) AS latest_batch_id", _version_row("20261128_183131_1", 190, 58))
+    second = client.get("/api/dashboard/freshness").json()
+    assert second["changed"] is True
+    assert second["data_version"] != first["data_version"]
+    assert repo.cache.get_or_set("sentinel", lambda: 2) == 2  # cache was cleared
+
+
+def test_overview_and_articles_expose_new_records(make_client, fake_db):
+    client = make_client()
+    fake_db.on(r"FROM filtered;", [{**OVERVIEW_ROW, "new_articles": 4}])
+    assert client.get("/api/dashboard/overview").json()["new_articles"] == 4
+
+    fake_db.on(r"COUNT\(\*\) AS total FROM filtered", [{"total": 2}])
+    fake_db.on(r"OFFSET \? ROWS", [article_row(1, is_new=1), article_row(2, is_new=0)])
+    items = client.get("/api/articles").json()["items"]
+    assert [a["is_new"] for a in items] == [True, False]

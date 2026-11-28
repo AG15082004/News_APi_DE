@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { useArticle } from '../../hooks/useDashboardData';
 import { countryName, formatDate, formatScore, safeUrl, scoreTone } from '../../utils/format';
 import { CategoryChips, ConfidenceBadge, SentimentBadge } from '../common/Badges';
-import { ErrorState, Skeleton } from '../common/States';
+import { ErrorState, Spinner } from '../common/States';
 import { ScoreBar } from './ScoreBar';
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -58,12 +58,7 @@ export function ArticleDetailDrawer({ articleId, onClose }: { articleId: string 
 
         <div className="flex-1 overflow-y-auto px-6 pb-6">
           {isLoading && (
-            <div className="space-y-3 pt-2" role="status" aria-label="Loading article">
-              <Skeleton className="h-7 w-4/5" />
-              <Skeleton className="h-7 w-3/5" />
-              <Skeleton className="mt-6 h-20 w-full" />
-              <Skeleton className="h-32 w-full rounded-2xl" />
-            </div>
+            <Spinner label="Loading article" className="py-20" />
           )}
           {error && <ErrorState error={error} onRetry={() => refetch()} />}
           {data && (

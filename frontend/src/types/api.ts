@@ -52,7 +52,21 @@ export interface OverviewResponse {
   unique_countries: number;
   data_range: DateRange;
   last_processed_at: string | null;
+  /** Articles (within the filters) from the latest pipeline batch. */
+  new_articles?: number;
   filters: Filters;
+}
+
+export interface FreshnessResponse {
+  /** Changes whenever the Fabric pipeline delivers new or changed Gold data. */
+  data_version: string | null;
+  latest_batch_id: string | null;
+  last_processed_at: string | null;
+  max_published_at: string | null;
+  total_articles: number;
+  new_articles: number;
+  changed: boolean;
+  checked_at: string;
 }
 
 export interface TrendPoint extends SentimentCounts {
@@ -110,6 +124,8 @@ export interface ArticleSummary {
   confidence: number | null;
   confidence_level: ConfidenceLevel | null;
   sentiment_score: number | null;
+  /** True when the article arrived in the latest pipeline batch. */
+  is_new?: boolean;
 }
 
 export interface ArticleDetail extends ArticleSummary {

@@ -2,7 +2,7 @@ import clsx from 'clsx';
 import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink } from 'lucide-react';
 import type { ArticleSummary, SortBy, SortOrder } from '../../types/api';
 import { countryName, formatDate, formatProbability, safeUrl } from '../../utils/format';
-import { CategoryChips, SentimentBadge } from '../common/Badges';
+import { CategoryChips, NewBadge, SentimentBadge } from '../common/Badges';
 
 interface Props {
   items: ArticleSummary[];
@@ -82,7 +82,7 @@ export function ArticleTable({ items, sortBy, sortOrder, onSort, onSelect, showC
                 aria-label={`Open details for ${a.title ?? 'untitled article'}`}
               >
                 <td className="max-w-[360px] px-3 py-3">
-                  <p className="line-clamp-2 font-medium leading-snug text-ink-900">{a.title ?? 'Untitled article'}</p>
+                  <p className="line-clamp-2 font-medium leading-snug text-ink-900">{a.title ?? 'Untitled article'}<NewBadge show={a.is_new} /></p>
                 </td>
                 <td className="px-3 py-3">
                   <p className="whitespace-nowrap text-ink-700">{a.source_name ?? 'Unknown'}</p>

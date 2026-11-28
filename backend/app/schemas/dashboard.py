@@ -26,7 +26,21 @@ class OverviewResponse(BaseModel):
     unique_countries: int
     data_range: DateRange
     last_processed_at: datetime | None
+    new_articles: int = Field(0, description="Articles (within the filters) from the latest pipeline batch.")
     filters: AppliedFilters
+
+
+class FreshnessResponse(BaseModel):
+    data_version: str | None = Field(
+        description="Opaque marker that changes whenever the pipeline delivers new or changed Gold data."
+    )
+    latest_batch_id: str | None = Field(description="Most recent pipeline batch among current articles.")
+    last_processed_at: datetime | None
+    max_published_at: date | None
+    total_articles: int
+    new_articles: int = Field(description="Current articles that arrived in the latest batch.")
+    changed: bool = Field(description="True when this check is the first to see a new data version.")
+    checked_at: datetime
 
 
 class TrendPoint(SentimentCounts):

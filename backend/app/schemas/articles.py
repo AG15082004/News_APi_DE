@@ -28,6 +28,7 @@ class ArticleSummary(BaseModel):
     confidence: float | None = Field(None, description="Model score of the predicted label.")
     confidence_level: ConfidenceLevel | None
     sentiment_score: float | None = Field(None, description="positive_score - negative_score")
+    is_new: bool = Field(False, description="True when the article arrived in the latest pipeline batch.")
 
 
 class ArticleDetail(ArticleSummary):

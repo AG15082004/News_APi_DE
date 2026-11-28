@@ -1,27 +1,22 @@
 import clsx from 'clsx';
-import { CloudOff, Inbox, RefreshCw, WifiOff } from 'lucide-react';
+import { CloudOff, Inbox, Loader2, RefreshCw, WifiOff } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ApiError } from '../../services/api';
 
-export function Skeleton({ className }: { className?: string }) {
+export function Spinner({
+  label = 'Loading',
+  className,
+  size = 'md',
+  height,
+}: {
+  label?: string;
+  className?: string;
+  size?: 'sm' | 'md';
+  height?: number;
+}) {
   return (
-    <div aria-hidden="true" className={clsx('relative overflow-hidden rounded-lg bg-black/[0.05]', className)}>
-      <div className="absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-white/60 to-transparent" />
-    </div>
-  );
-}
-
-export function ChartSkeleton({ height = 260 }: { height?: number }) {
-  return (
-    <div role="status" aria-label="Loading chart" className="flex flex-col justify-end gap-2" style={{ height }}>
-      <div className="flex h-full items-end gap-2.5">
-        {[55, 80, 40, 92, 65, 74, 48, 86].map((h, i) => (
-          <div key={i} className="flex flex-1" style={{ height: `${h}%` }}>
-            <Skeleton className="h-full w-full rounded-md" />
-          </div>
-        ))}
-      </div>
-      <Skeleton className="h-2.5 w-full" />
+    <div role="status" aria-label={label} className={clsx('flex items-center justify-center', className)} style={height ? { height } : undefined}>
+      <Loader2 aria-hidden="true" className={clsx('animate-spin text-accent', size === 'sm' ? 'h-5 w-5' : 'h-7 w-7')} />
     </div>
   );
 }
@@ -100,7 +95,7 @@ export function DataState<T>({
   empty?: ReactNode;
   children: (data: T) => ReactNode;
 }) {
-  if (query.isLoading && !query.data) return <>{skeleton ?? <ChartSkeleton />}</>;
+  if (query.isLoading && !query.data) return <>{skeleton ?? <Spinner label="Loading chart" height={260} />}</>;
   if (query.error && !query.data) return <ErrorState error={query.error} onRetry={() => query.refetch()} compact />;
   if (!query.data) return null;
   if (isEmpty?.(query.data)) return <>{empty ?? <EmptyState compact />}</>;

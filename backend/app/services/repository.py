@@ -11,6 +11,7 @@ from app.core.exceptions import SchemaError
 from app.core.logging import get_logger
 from app.core.security import quote_identifier
 from app.database.connection import Database
+from app.database.onelake import OneLakeCategoryReader
 from app.database.queries import REQUIRED_COLUMNS, SCHEMA_QUERY, GoldQueries, Query, Thresholds
 
 logger = get_logger(__name__)
@@ -52,8 +53,10 @@ class GoldRepository:
         *,
         table_sql: str | None = None,
         has_categories_json: bool | None = None,
+        has_source_batch_id: bool | None = None,
+        category_reader: OneLakeCategoryReader | None = None,
     ) -> None:
-        """``table_sql``/``has_categories_json`` override schema detection (used by integration tests)."""
+        """``table_sql``/``has_categories_json``/``has_source_batch_id`` override schema detection (tests)."""
         self.db = database
         self.settings = settings
         self.thresholds = Thresholds(
@@ -63,8 +66,21 @@ class GoldRepository:
         )
         self._table_sql = table_sql or quote_identifier(settings.fabric_gold_table)
         self._fixed_categories = has_categories_json
+        # When schema detection is overridden, don't probe for the optional batch column either.
+        if has_source_batch_id is None and has_categories_json is not None:
+            has_source_batch_id = False
+        self._fixed_batch = has_source_batch_id
         self.cache = TTLCache(settings.cache_ttl_seconds)
         self._schema_cache = TTLCache(settings.schema_cache_ttl_seconds, max_entries=4)
+        # Freshness checks are cheap but shared by every open tab; collapse them to one query per window.
+        self.freshness_cache = TTLCache(min(settings.cache_ttl_seconds, 30), max_entries=4)
+        self._data_version: str | None = None
+        self._version_lock = threading.Lock()
+        # Gold `categories` read from OneLake (used when the table has no categories_json column).
+        self._category_reader = category_reader
+        self._category_lock = threading.Lock()
+        self._category_map: str | None = None
+        self._category_expires = 0.0
 
     # ------------------------------------------------------------------ schema
     def _detect_schema(self) -> dict[str, str]:
@@ -90,18 +106,63 @@ class GoldRepository:
         )
         return columns
 
-    def has_categories_json(self) -> bool:
+    def _has_categories_column(self) -> bool:
         if self._fixed_categories is not None:
             return self._fixed_categories
         columns = self._schema_cache.get_or_set("columns", self._detect_schema)
         return "categories_json" in columns
 
+    def category_map_json(self) -> str | None:
+        """Cached OneLake category map; None when unavailable (category features then stay hidden)."""
+        if self._category_reader is None:
+            return None
+        if time.monotonic() < self._category_expires:
+            return self._category_map
+        with self._category_lock:
+            if time.monotonic() < self._category_expires:
+                return self._category_map  # loaded by another request while we waited
+            try:
+                self._category_map = self._category_reader.load()
+                self._category_expires = time.monotonic() + self.settings.category_refresh_seconds
+            except Exception as exc:
+                # Keep serving the previous map (if any); retry soon. Never fail the request.
+                logger.warning("Could not load Gold categories from OneLake", extra={"error": str(exc)[:300]})
+                self._category_expires = time.monotonic() + 60
+        return self._category_map
+
+    def has_categories_json(self) -> bool:
+        """True when category data is available (categories_json column or the OneLake map)."""
+        return self._has_categories_column() or self.category_map_json() is not None
+
+    def has_source_batch_id(self) -> bool:
+        if self._fixed_batch is not None:
+            return self._fixed_batch
+        columns = self._schema_cache.get_or_set("columns", self._detect_schema)
+        return "source_batch_id" in columns
+
     def queries(self) -> GoldQueries:
+        column = self._has_categories_column()
         return GoldQueries(
             self._table_sql,
-            has_categories_json=self.has_categories_json(),
+            has_categories_json=column,
             thresholds=self.thresholds,
+            has_source_batch_id=self.has_source_batch_id(),
+            category_map_json=None if column else self.category_map_json(),
         )
+
+    def observe_data_version(self, version: str) -> bool:
+        """Record the latest data version; on change, drop cached results so every endpoint serves new data.
+
+        Returns True when the version changed since the previous observation (not on the first one).
+        """
+        with self._version_lock:
+            previous, self._data_version = self._data_version, version
+        if previous is not None and previous != version:
+            self.cache.clear()
+            self._category_expires = 0.0  # re-read categories for the new batch
+            logger.info("New Gold data detected; response cache cleared", extra={"data_version": version})
+            return True
+        return False
 
     # ------------------------------------------------------------------ execution
     def fetch_all(self, query: Query) -> list[dict[str, Any]]:

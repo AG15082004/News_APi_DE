@@ -18,6 +18,7 @@ from app.core.exceptions import AppError
 from app.core.logging import configure_logging, get_logger, request_id_var
 from app.core.security import configure_tls
 from app.database.connection import Database
+from app.database.onelake import OneLakeCategoryReader
 from app.services.repository import GoldRepository
 
 logger = get_logger("app")
@@ -71,7 +72,14 @@ def create_app(settings: Settings | None = None, repository: GoldRepository | No
         lifespan=lifespan,
     )
     app.state.settings = settings
-    app.state.repository = repository or GoldRepository(Database(settings), settings)
+    if repository is not None:
+        app.state.repository = repository
+    else:
+        database = Database(settings)
+        category_reader = (
+            OneLakeCategoryReader(settings, database) if settings.onelake_categories_configured else None
+        )
+        app.state.repository = GoldRepository(database, settings, category_reader=category_reader)
 
     app.add_middleware(
         CORSMiddleware,

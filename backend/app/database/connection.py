@@ -41,6 +41,20 @@ def _sqlstate(exc: pyodbc.Error) -> str:
     return str(exc.args[0]) if exc.args else ""
 
 
+_NVARCHAR_LIMIT = 4000
+
+
+def _bind_long_strings(cursor: Any, params: Sequence[Any]) -> None:
+    """Bind strings longer than 4000 characters as nvarchar(max).
+
+    pyodbc otherwise sends them as legacy ntext, which the endpoint's UTF-8 collation rejects (error 4189).
+    """
+    if any(isinstance(v, str) and len(v) > _NVARCHAR_LIMIT for v in params):
+        cursor.setinputsizes(
+            [(pyodbc.SQL_WVARCHAR, 0, 0) if isinstance(v, str) and len(v) > _NVARCHAR_LIMIT else None for v in params]
+        )
+
+
 class _PooledConnection:
     __slots__ = ("conn", "created_at", "last_used", "reused")
 
@@ -58,6 +72,10 @@ class Database:
         self._idle: "queue.LifoQueue[_PooledConnection]" = queue.LifoQueue()
         self._slots = threading.BoundedSemaphore(settings.db_pool_size)
         self._closed = False
+
+    @property
+    def token_provider(self) -> TokenProvider:
+        return self._token_provider
 
     # ------------------------------------------------------------------ setup
     def _connection_string(self) -> str:
@@ -194,6 +212,7 @@ class Database:
                     reused = pooled.reused
                     cursor = pooled.conn.cursor()
                     try:
+                        _bind_long_strings(cursor, params)
                         cursor.execute(sql, list(params))
                         columns = [col[0] for col in cursor.description]
                         rows = [dict(zip(columns, row)) for row in cursor.fetchall()]

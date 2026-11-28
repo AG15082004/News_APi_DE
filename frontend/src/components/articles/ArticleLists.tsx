@@ -1,7 +1,7 @@
 import { ExternalLink } from 'lucide-react';
 import type { ArticleSummary } from '../../types/api';
 import { formatDate, formatProbability, safeUrl } from '../../utils/format';
-import { CategoryChips, ConfidenceBadge, SentimentBadge } from '../common/Badges';
+import { CategoryChips, ConfidenceBadge, NewBadge, SentimentBadge } from '../common/Badges';
 import { EmptyState } from '../common/States';
 
 /** Latest articles: compact table for the overview page. */
@@ -38,7 +38,7 @@ export function LatestArticlesTable({
               className="group cursor-pointer transition-colors duration-150 hover:bg-black/[0.025]"
             >
               <td className="max-w-[440px] px-6 py-3.5">
-                <p className="line-clamp-1 font-medium text-ink-900">{a.title ?? 'Untitled article'}</p>
+                <p className="line-clamp-1 font-medium text-ink-900">{a.title ?? 'Untitled article'}<NewBadge show={a.is_new} /></p>
               </td>
               <td className="whitespace-nowrap px-3 py-3 text-slate-600">{a.source_name ?? 'Unknown source'}</td>
               {showCategories && (
@@ -85,7 +85,7 @@ export function TopArticlesList({
               {i + 1}
             </span>
             <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onSelect(a)}>
-              <p className="line-clamp-2 text-[14px] font-medium leading-snug text-ink-900 transition-colors hover:text-accent">{a.title ?? 'Untitled article'}</p>
+              <p className="line-clamp-2 text-[14px] font-medium leading-snug text-ink-900 transition-colors hover:text-accent">{a.title ?? 'Untitled article'}<NewBadge show={a.is_new} /></p>
               <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500">
                 <span>{a.source_name ?? 'Unknown source'}</span>
                 <span aria-hidden="true">·</span>

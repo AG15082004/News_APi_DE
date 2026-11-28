@@ -4,7 +4,7 @@ import { RankedBarChart, ScoreBarChart } from '../components/charts/RankedBarCha
 import { SentimentBreakdownChart } from '../components/charts/SentimentBreakdownChart';
 import { AnimatedNumber } from '../components/common/AnimatedNumber';
 import { Card } from '../components/common/Card';
-import { DataState, ErrorState, Skeleton } from '../components/common/States';
+import { DataState, ErrorState, Spinner } from '../components/common/States';
 import { KpiCard } from '../components/dashboard/KpiCard';
 import { useSources } from '../hooks/useDashboardData';
 import { useFilters } from '../hooks/useFilters';
@@ -163,10 +163,7 @@ export default function SourceAnalytics() {
         {showCountries && (
         <Card title="Countries">
           {loading ? (
-            <div className="space-y-3">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
+            <Spinner label="Loading countries" height={120} />
           ) : (
             <DataState query={sources} isEmpty={(x) => x.countries.length === 0}>
               {(x) => (
@@ -208,13 +205,7 @@ export default function SourceAnalytics() {
         <DataState
           query={sources}
           isEmpty={(x) => x.items.length === 0}
-          skeleton={
-            <div className="space-y-2">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full" />
-              ))}
-            </div>
-          }
+          skeleton={<Spinner label="Loading publishers" height={240} />}
         >
           {(x) => <PublisherTable items={x.items} total={x.total_articles} onFilter={(s) => setFilter('source', s)} />}
         </DataState>

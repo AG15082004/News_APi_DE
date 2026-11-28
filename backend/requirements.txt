@@ -5,6 +5,7 @@ pydantic>=2.10,<3.0
 pydantic-settings>=2.7,<3.0
 pyodbc>=5.2,<6.0
 azure-identity>=1.19,<2.0
+requests>=2.31,<3.0
 truststore>=0.10,<1.0
 
 # Testing

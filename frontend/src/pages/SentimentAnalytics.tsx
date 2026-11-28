@@ -9,7 +9,7 @@ import { SentimentDonut } from '../components/charts/SentimentDonut';
 import { SentimentTrendChart } from '../components/charts/TrendCharts';
 import { AnimatedNumber } from '../components/common/AnimatedNumber';
 import { Card } from '../components/common/Card';
-import { DataState, Skeleton } from '../components/common/States';
+import { DataState, Spinner } from '../components/common/States';
 import { KpiCard } from '../components/dashboard/KpiCard';
 import { useCategories, useConfidence, useOverview, useTrends } from '../hooks/useDashboardData';
 import { useFilters } from '../hooks/useFilters';
@@ -48,19 +48,9 @@ function SegmentedControl({ value, onChange }: { value: Granularity; onChange: (
   );
 }
 
-function ListSkeleton() {
+function ListLoader() {
   return (
-    <div className="space-y-4" role="status" aria-label="Loading articles">
-      {Array.from({ length: 5 }).map((_, i) => (
-        <div key={i} className="flex gap-3">
-          <Skeleton className="h-6 w-6 rounded-full" />
-          <div className="flex-1 space-y-2">
-            <Skeleton className="h-4 w-11/12" />
-            <Skeleton className="h-3 w-1/3" />
-          </div>
-        </div>
-      ))}
-    </div>
+    <Spinner label="Loading articles" height={240} />
   );
 }
 
@@ -132,7 +122,7 @@ export default function SentimentAnalytics() {
         </Card>
         <Card title="Distribution">
           {overview.isLoading && !o ? (
-            <Skeleton className="mx-auto h-44 w-44 rounded-full" />
+            <Spinner label="Loading distribution" height={260} />
           ) : (
             <DataState query={overview} isEmpty={(d) => d.positive_articles + d.negative_articles + d.neutral_articles === 0}>
               {(d) => (
@@ -173,14 +163,14 @@ export default function SentimentAnalytics() {
 
       <div className="stagger grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card title="Most Positive">
-          <DataState query={confidence} skeleton={<ListSkeleton />}>
+          <DataState query={confidence} skeleton={<ListLoader />}>
             {(d) => (
               <TopArticlesList items={d.top_positive} scoreKey="positive_score" onSelect={(a) => setSelected(a.id)} emptyLabel="No positive articles" />
             )}
           </DataState>
         </Card>
         <Card title="Most Negative">
-          <DataState query={confidence} skeleton={<ListSkeleton />}>
+          <DataState query={confidence} skeleton={<ListLoader />}>
             {(d) => (
               <TopArticlesList items={d.top_negative} scoreKey="negative_score" onSelect={(a) => setSelected(a.id)} emptyLabel="No negative articles" />
             )}
