@@ -32,8 +32,11 @@ def overview(filters: Filters, service: Dashboard) -> OverviewResponse:
     response_model=FreshnessResponse,
     summary="Latest pipeline batch / data version (poll to detect new records)",
 )
-def freshness(service: Dashboard) -> FreshnessResponse:
-    return service.freshness()
+def freshness(
+    service: Dashboard,
+    refresh: Annotated[bool, Query(description="Drop server-side caches first (dashboard refresh button).")] = False,
+) -> FreshnessResponse:
+    return service.freshness(force=refresh)
 
 
 @router.get("/trends", response_model=TrendsResponse, summary="Article volume and sentiment over time")

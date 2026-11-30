@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { Menu, RotateCw } from 'lucide-react';
 import { useOverview } from '../../hooks/useDashboardData';
 import { useFilters } from '../../hooks/useFilters';
+import { api } from '../../services/api';
 import { DATE_PRESETS } from '../../utils/dateRange';
 import { formatDate, formatNumber } from '../../utils/format';
 
@@ -42,7 +43,13 @@ export function Topbar({ title, onMenu }: { title: string; onMenu: () => void })
         <button
           type="button"
           className="btn-outline h-9 w-9 p-0"
-          onClick={() => queryClient.invalidateQueries()}
+          onClick={() =>
+            // Ask the API to drop its caches first, then refetch everything (a failed purge still refetches).
+            queryClient
+              .fetchQuery({ queryKey: ['freshness'], queryFn: ({ signal }) => api.freshness(signal, true), staleTime: 0 })
+              .catch(() => undefined)
+              .finally(() => queryClient.invalidateQueries())
+          }
           disabled={fetching}
           aria-label="Refresh data"
           title="Refresh"

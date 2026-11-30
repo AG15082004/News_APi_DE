@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from app.core.logging import get_logger
 from app.database.queries import ArticleFilters
 from app.schemas.common import DateRange
 from app.schemas.dashboard import (
@@ -27,6 +28,8 @@ from app.services.mappers import (
     to_article,
 )
 from app.services.repository import GoldRepository
+
+logger = get_logger(__name__)
 
 CATEGORIES_UNAVAILABLE = (
     "Category data is not available yet."
@@ -69,8 +72,14 @@ class DashboardService:
 
         return self.repo.cached(("overview", filters.cache_key()), load)
 
-    def freshness(self) -> FreshnessResponse:
-        """Latest data version; when it moves, the response cache is cleared so other endpoints refresh."""
+    def freshness(self, force: bool = False) -> FreshnessResponse:
+        """Latest data version; when it moves, the response cache is cleared so other endpoints refresh.
+
+        ``force`` (the dashboard's refresh button) drops cached results first so the next reads hit Fabric.
+        """
+        if force:
+            self.repo.cache.clear()
+            self.repo.freshness_cache.clear()
         row = self.repo.freshness_cache.get_or_set(
             "version", lambda: self.repo.fetch_one(self.repo.queries().data_version())
         )
@@ -86,6 +95,11 @@ class DashboardService:
             "cat" if self.repo.has_categories_json() else "nocat",
         ])
         changed = self.repo.observe_data_version(version)
+        if self.repo.settings.environment == "development":
+            logger.info(
+                "Gold freshness",
+                extra={"rows": total, "max_published_at": str(row.get("max_published_at")), "forced": force},
+            )
         return FreshnessResponse(
             data_version=version if (batch or processed or total) else None,
             latest_batch_id=str(batch) if batch is not None else None,

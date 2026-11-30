@@ -85,7 +85,19 @@ export async function request<T>(path: string, params: Params = {}, signal?: Abo
       e?.request_id,
     );
   }
-  return (await response.json()) as T;
+  const data = (await response.json()) as T;
+  if (import.meta.env.DEV && import.meta.env.MODE !== 'test') logFreshness(path, data);
+  return data;
+}
+
+/** Development only: row count and newest published_at per data call, to compare with the lakehouse. */
+function logFreshness(path: string, data: unknown): void {
+  const d = data as Record<string, any>;
+  const rows = d.total_articles ?? d.total ?? d.points?.length ?? d.items?.length;
+  const dates: string[] = (d.items ?? []).map((i: any) => i?.published_at).filter(Boolean);
+  const maxPublished =
+    d.data_range?.max_date ?? d.max_published_at ?? dates.sort()[dates.length - 1];
+  console.debug(`[api] ${path} rows=${rows ?? '-'} max_published_at=${maxPublished ?? '-'}`);
 }
 
 export interface ArticleQuery extends Filters {
@@ -98,7 +110,9 @@ export interface ArticleQuery extends Filters {
 export const api = {
   health: (signal?: AbortSignal) => request<HealthResponse>('/health', {}, signal),
   filters: (signal?: AbortSignal) => request<FiltersResponse>('/filters', {}, signal),
-  freshness: (signal?: AbortSignal) => request<FreshnessResponse>('/dashboard/freshness', {}, signal),
+  /** `refresh` makes the API drop its short-lived caches first (used by the refresh button). */
+  freshness: (signal?: AbortSignal, refresh = false) =>
+    request<FreshnessResponse>('/dashboard/freshness', { refresh: refresh || undefined }, signal),
   overview: (f: Filters, signal?: AbortSignal) => request<OverviewResponse>('/dashboard/overview', { ...f }, signal),
   trends: (f: Filters, granularity: Granularity = 'day', signal?: AbortSignal) =>
     request<TrendsResponse>('/dashboard/trends', { ...f, granularity }, signal),

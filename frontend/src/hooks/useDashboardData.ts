@@ -8,8 +8,11 @@ import type { Filters, Granularity } from '../types/api';
 export const useHealth = () =>
   useQuery({ queryKey: ['health'], queryFn: ({ signal }) => api.health(signal), refetchInterval: 120_000, retry: 0 });
 
+/** How often an open dashboard re-reads its data from the API (also re-read on tab focus). */
+export const DATA_REFRESH_MS = 60_000;
+
 /** How often an open dashboard checks Fabric for a new pipeline batch (also re-checked on tab focus). */
-export const FRESHNESS_POLL_MS = 5 * 60_000;
+export const FRESHNESS_POLL_MS = 60_000;
 
 export const useFreshness = () =>
   useQuery({

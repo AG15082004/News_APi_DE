@@ -365,6 +365,23 @@ def test_freshness_detects_new_batch_and_clears_cache(make_client, fake_db):
     assert repo.cache.get_or_set("sentinel", lambda: 2) == 2  # cache was cleared
 
 
+def test_freshness_refresh_bypasses_server_caches(make_client, fake_db):
+    client = make_client(cache_ttl_seconds=600)
+    repo = client.app.state.repository
+    fake_db.on(r"MAX\(batch_id\) AS latest_batch_id", _version_row("20261127_183131_1", 132, 62))
+    client.get("/api/dashboard/freshness")
+    repo.cache.get_or_set("sentinel", lambda: 1)
+
+    # A new row lands; a plain check is still answered from the freshness cache...
+    fake_db.on(r"MAX\(batch_id\) AS latest_batch_id", _version_row("20261127_183131_1", 133, 63))
+    assert client.get("/api/dashboard/freshness").json()["total_articles"] == 132
+    # ...but refresh=true drops both caches and reads Fabric again.
+    response = client.get("/api/dashboard/freshness", params={"refresh": "true"})
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.json()["total_articles"] == 133
+    assert repo.cache.get_or_set("sentinel", lambda: 2) == 2
+
+
 def test_overview_and_articles_expose_new_records(make_client, fake_db):
     client = make_client()
     fake_db.on(r"FROM filtered;", [{**OVERVIEW_ROW, "new_articles": 4}])
