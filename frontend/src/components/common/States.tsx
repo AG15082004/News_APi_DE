@@ -89,15 +89,34 @@ export function DataState<T>({
   empty,
   children,
 }: {
-  query: { data: T | undefined; isLoading: boolean; error: unknown; refetch: () => unknown };
+  query: {
+    data: T | undefined;
+    isLoading: boolean;
+    error: unknown;
+    refetch: () => unknown;
+    /** True while `data` is the previous filter combination's result (keepPreviousData). */
+    isPlaceholderData?: boolean;
+  };
   isEmpty?: (data: T) => boolean;
   skeleton?: ReactNode;
   empty?: ReactNode;
   children: (data: T) => ReactNode;
 }) {
-  if (query.isLoading && !query.data) return <>{skeleton ?? <Spinner label="Loading chart" height={260} />}</>;
-  if (query.error && !query.data) return <ErrorState error={query.error} onRetry={() => query.refetch()} compact />;
+  const loader = <>{skeleton ?? <Spinner label="Loading chart" height={260} />}</>;
+  const placeholder = Boolean(query.isPlaceholderData);
+  if (query.isLoading && !query.data) return loader;
+  // Placeholder data belongs to other filters: never present it as the answer when the real request failed.
+  if (query.error && (!query.data || placeholder)) {
+    return <ErrorState error={query.error} onRetry={() => query.refetch()} compact />;
+  }
   if (!query.data) return null;
-  if (isEmpty?.(query.data)) return <>{empty ?? <EmptyState compact />}</>;
-  return <div className="animate-fade-in">{children(query.data)}</div>;
+  if (isEmpty?.(query.data)) {
+    // An empty result from the previous filters says nothing about the current ones: keep loading.
+    return placeholder ? loader : <>{empty ?? <EmptyState compact />}</>;
+  }
+  return (
+    <div className={clsx('animate-fade-in transition-opacity', placeholder && 'opacity-60')} aria-busy={placeholder}>
+      {children(query.data)}
+    </div>
+  );
 }

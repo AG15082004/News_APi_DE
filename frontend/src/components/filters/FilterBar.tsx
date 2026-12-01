@@ -1,9 +1,9 @@
 import clsx from 'clsx';
 import { SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { useFilterOptions } from '../../hooks/useDashboardData';
+import { useFilterFacets, useFilterOptions } from '../../hooks/useDashboardData';
 import { useFilters, type FilterKey } from '../../hooks/useFilters';
-import type { Sentiment } from '../../types/api';
+import type { FilterOption, Sentiment } from '../../types/api';
 import { DATE_PRESETS, type DatePreset } from '../../utils/dateRange';
 import { SENTIMENT_LABELS, countryName, titleCase } from '../../utils/format';
 
@@ -18,7 +18,21 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 export function FilterBar() {
   const { filters, datePreset, setFilter, setDatePreset, clearFilters, activeCount } = useFilters();
-  const { data, isLoading } = useFilterOptions();
+  const { data, isLoading, isFetching } = useFilterOptions();
+  // Options that actually occur within the other active filters (e.g. only the sources that published
+  // Business news in India yesterday), so the dropdowns agree with the KPI counts. Falls back to the
+  // full lists until the narrowed ones load. The selected value is always kept so it stays visible.
+  const facets = useFilterFacets(filters).data;
+  const narrow = (all: FilterOption[] | undefined, scoped: FilterOption[] | undefined, selected?: string) => {
+    const list = scoped ?? all ?? [];
+    if (selected && !list.some((o) => o.value === selected)) {
+      return [...list, { value: selected, count: 0 }].sort((a, b) => a.value.localeCompare(b.value));
+    }
+    return list;
+  };
+  const sourceOptions = narrow(data?.sources, facets?.sources, filters.source);
+  const categoryOptions = narrow(data?.categories, facets?.categories, filters.category);
+  const countryOptions = narrow(data?.countries, facets?.countries, filters.country);
   const [openMobile, setOpenMobile] = useState(false);
   const showCategories = Boolean(data?.capabilities.categories);
   const showCountries = (data?.countries.length ?? 0) > 1 || Boolean(filters.country);
@@ -27,14 +41,24 @@ export function FilterBar() {
 
   // Drop URL filter values that no longer exist in the data (e.g. a stale `country=gb` link).
   // Otherwise the dropdown shows "All" while the stale value silently filters everything out.
+  // Only judged against fresh options (a just-arrived batch may add values the cached list lacks), and
+  // categories only when the API reports them available (a temporary OneLake failure returns none).
   useEffect(() => {
-    if (!data) return;
-    const lists = { source: data.sources, country: data.countries, category: data.categories } as const;
+    if (!data || isFetching) return;
+    const lists = {
+      source: data.sources,
+      country: data.countries,
+      ...(data.capabilities.categories ? { category: data.categories } : {}),
+    } as Partial<Record<'source' | 'country' | 'category', { value: string }[]>>;
     for (const key of Object.keys(lists) as (keyof typeof lists)[]) {
       const value = filters[key];
-      if (value && !lists[key].some((o) => o.value === value)) setFilter(key, undefined);
+      if (!value) continue;
+      const options = lists[key] ?? [];
+      // Sources match exactly (the API compares them case-sensitively); categories/countries are lower-cased by the API.
+      const same = (o: { value: string }) => (key === 'source' ? o.value === value : o.value.toLowerCase() === value.toLowerCase());
+      if (!options.some(same)) setFilter(key, undefined);
     }
-  }, [data, filters, setFilter]);
+  }, [data, isFetching, filters, setFilter]);
 
   const bind = (key: FilterKey) => ({
     value: (filters[key] as string | undefined) ?? '',
@@ -122,7 +146,7 @@ export function FilterBar() {
             <Field label="Category">
               <select className="field" aria-label="Category" disabled={isLoading} {...bind('category')}>
                 <option value="">All</option>
-                {(data?.categories ?? []).map((o) => (
+                {categoryOptions.map((o) => (
                   <option key={o.value} value={o.value}>
                     {titleCase(o.value)}
                   </option>
@@ -133,7 +157,7 @@ export function FilterBar() {
           <Field label="Source">
             <select className="field" aria-label="Source" disabled={isLoading} {...bind('source')}>
               <option value="">All</option>
-              {(data?.sources ?? []).map((o) => (
+              {sourceOptions.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.value}
                 </option>
@@ -144,7 +168,7 @@ export function FilterBar() {
             <Field label="Country">
               <select className="field" aria-label="Country" disabled={isLoading} {...bind('country')}>
                 <option value="">All</option>
-                {(data?.countries ?? []).map((o) => (
+                {countryOptions.map((o) => (
                   <option key={o.value} value={o.value}>
                     {countryName(o.value)}
                   </option>

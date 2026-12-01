@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 from app.core.exceptions import NotFoundError
 from app.database.queries import ArticleFilters
@@ -8,6 +9,7 @@ from app.schemas.articles import (
     ArticleDetail,
     ArticleListResponse,
     FilterCapabilities,
+    FilterFacetsResponse,
     FilterOption,
     FiltersResponse,
 )
@@ -82,3 +84,30 @@ class ArticleService:
             )
 
         return self.repo.cached(("filters",), load)
+
+    def facets(self, filters: ArticleFilters) -> FilterFacetsResponse:
+        """Options for the source/category/country dropdowns that exist within the other active filters."""
+
+        def load() -> FilterFacetsResponse:
+            queries = self.repo.queries()
+
+            def options(kind: str, scope: ArticleFilters) -> list[FilterOption]:
+                rows = self.repo.fetch_all(queries.facet_options(scope, kind))
+                items = [
+                    FilterOption(
+                        value=str(r["value"]).lower() if kind == "category" else str(r["value"]),
+                        count=as_int(r["n"]),
+                    )
+                    for r in rows
+                    if r["value"] is not None
+                ]
+                return sorted(items, key=lambda o: o.value.lower())
+
+            return FilterFacetsResponse(
+                sources=options("source", replace(filters, source=None)),
+                countries=options("country", replace(filters, country=None)),
+                categories=options("category", replace(filters, category=None)) if queries.has_categories_json else [],
+                filters=applied(filters),
+            )
+
+        return self.repo.cached(("facets", filters.cache_key()), load)

@@ -232,3 +232,18 @@ def test_idle_connections_are_discarded():
         pooled.last_used -= 10  # pretend it sat idle for 10 seconds
         db.fetch_all("SELECT 1 AS ok")
     assert connect.call_count == 2 and first.closed
+
+
+def test_ttl_cache_does_not_store_values_computed_across_a_clear():
+    """A slow query that started before a new batch was detected must not repopulate the cache."""
+    from app.services.repository import TTLCache
+
+    cache = TTLCache(60)
+
+    def stale_factory():
+        cache.clear()  # new data detected while this (old-snapshot) query was running
+        return "stale"
+
+    assert cache.get_or_set("k", stale_factory) == "stale"
+    assert cache.get_or_set("k", lambda: "fresh") == "fresh"
+    assert cache.get_or_set("k", lambda: "other") == "fresh"

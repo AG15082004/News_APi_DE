@@ -451,6 +451,33 @@ SELECT 'date_range', CAST(NULL AS varchar(8000)), COUNT(*), MIN(published_at), M
 FROM articles{categories_union};""",
         )
 
+    def facet_options(self, filters: ArticleFilters, kind: str) -> Query:
+        """Values (with article counts) of one filter dimension within the given filters.
+
+        Callers drop that dimension's own filter first so the dropdown still lists alternatives.
+        Values match what /filters returns, so the same option strings work as filter values.
+        """
+        if kind == "source":
+            body = """
+SELECT source_name AS value, COUNT(DISTINCT normalized_url) AS n
+FROM filtered WHERE source_name IS NOT NULL GROUP BY source_name;"""
+        elif kind == "country":
+            body = f"""
+SELECT COALESCE(source_country, '{UNKNOWN_COUNTRY}') AS value, COUNT(DISTINCT normalized_url) AS n
+FROM filtered GROUP BY COALESCE(source_country, '{UNKNOWN_COUNTRY}');"""
+        elif kind == "category":
+            if not self.has_categories_json:
+                raise RuntimeError("facet_options('category') requires categories_json")
+            body = f"""
+SELECT category AS value, COUNT(*) AS n FROM (
+    SELECT DISTINCT f.normalized_url,
+        COALESCE(LOWER(NULLIF(LTRIM(RTRIM(c.value)), '')), '{UNCATEGORIZED}') AS category
+    FROM filtered AS f OUTER APPLY OPENJSON(f.categories_json) AS c
+) AS x GROUP BY category;"""
+        else:
+            raise ValueError(f"Unknown facet: {kind}")
+        return self._with(filters, body)
+
 
 SCHEMA_QUERY = """
 SELECT COLUMN_NAME AS column_name, DATA_TYPE AS data_type

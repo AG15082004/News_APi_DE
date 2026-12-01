@@ -182,6 +182,14 @@ export interface FilterOption {
   count: number;
 }
 
+/** Dropdown options within the active filters; each list ignores its own filter. */
+export interface FilterFacetsResponse {
+  categories: FilterOption[];
+  sources: FilterOption[];
+  countries: FilterOption[];
+  filters: Filters;
+}
+
 export interface FiltersResponse {
   categories: FilterOption[];
   sentiments: FilterOption[];

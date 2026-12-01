@@ -14,7 +14,7 @@ import { SCORE_EXPLANATION } from './Overview';
 
 function PublisherTable({ items, total, onFilter }: { items: SourceItem[]; total: number; onFilter: (source: string) => void }) {
   return (
-    <div className="-mx-6 overflow-x-auto">
+    <div className="relative -mx-5 overflow-x-auto overscroll-x-contain sm:-mx-6">
       <table className="w-full min-w-[720px] text-left text-[13px]">
         <thead className="text-xs font-medium text-ink-500">
           <tr className="border-b border-black/[0.06]">
@@ -55,7 +55,7 @@ function PublisherTable({ items, total, onFilter }: { items: SourceItem[]; total
                   {s.source_name !== 'Unknown source' && (
                     <button
                       type="button"
-                      className="btn-ghost h-7 px-2.5 text-xs text-accent opacity-0 transition-opacity focus:opacity-100 group-hover:opacity-100"
+                      className="btn-ghost h-7 px-2.5 text-xs text-accent opacity-0 transition-opacity focus:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
                       onClick={() => onFilter(s.source_name)}
                       aria-label={`Filter by ${s.source_name}`}
                     >
@@ -91,8 +91,8 @@ export default function SourceAnalytics() {
   const showCountries = (d?.countries.length ?? 0) > 1;
 
   return (
-    <div className="space-y-6">
-      <section aria-label="Source metrics" className="stagger grid grid-cols-2 gap-4 xl:grid-cols-4">
+    <div className="space-y-4 sm:space-y-6">
+      <section aria-label="Source metrics" className="stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <KpiCard
           label="Sources"
           icon={Building2}
@@ -125,7 +125,7 @@ export default function SourceAnalytics() {
         />
       </section>
 
-      <div className="stagger grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="stagger grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
         <Card title="Articles by Source" subtitle="Top 15">
           <DataState query={sources} isEmpty={(x) => x.items.length === 0}>
             {() => <RankedBarChart data={top15.map((s) => ({ label: s.source_name, value: s.total }))} color={ACCENT} />}
@@ -138,7 +138,7 @@ export default function SourceAnalytics() {
         </Card>
       </div>
 
-      <div className="stagger grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="stagger grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
         <Card
           title="Source Sentiment Comparison"
           subtitle="Average score, top 15"

@@ -18,6 +18,7 @@ export default defineConfig(({ mode }) => {
       chunkSizeWarningLimit: 600,
     },
     server: {
+      host: '0.0.0.0', // listen on the LAN so other devices can open the dev server
       port: 5173,
       proxy: {
         // Dev only: forwards /api to FastAPI so the browser never needs Fabric access.

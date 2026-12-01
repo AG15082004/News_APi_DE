@@ -27,7 +27,13 @@ export function DataFreshness() {
     }
     if (version === seenVersion.current) return;
     seenVersion.current = version;
-    queryClient.invalidateQueries({ predicate: (q) => !STATUS_QUERIES.has(String(q.queryKey[0])) });
+    // The freshness request that saw the new version already cleared the API's response cache, so
+    // these refetches read the new batch. Active widgets refetch now (even in a background tab);
+    // cached results of other pages/filters are marked stale and refetch when shown again.
+    queryClient.invalidateQueries(
+      { predicate: (q) => !STATUS_QUERIES.has(String(q.queryKey[0])) },
+      { cancelRefetch: true },
+    );
     setNotice(data);
   }, [data, queryClient]);
 

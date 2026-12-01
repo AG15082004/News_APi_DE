@@ -43,7 +43,7 @@ export function SentimentBreakdownChart({ data, mode = 'grouped', height }: { da
   const stackId = mode === 'grouped' ? undefined : 's';
   const radius: [number, number, number, number] = mode === 'grouped' ? [4, 4, 0, 0] : [0, 0, 0, 0];
 
-  return (
+  const chart = (
     <ResponsiveContainer width="100%" height={chartHeight}>
       <BarChart
         data={rows}
@@ -71,5 +71,12 @@ export function SentimentBreakdownChart({ data, mode = 'grouped', height }: { da
         <Bar dataKey="negative" name="Negative" stackId={stackId} fill={SENTIMENT_COLORS.negative} radius={radius} maxBarSize={horizontal ? 22 : 28} />
       </BarChart>
     </ResponsiveContainer>
+  );
+  if (horizontal) return chart;
+  // Each category group needs ~76px for its bars and label; narrower screens scroll the chart sideways.
+  return (
+    <div className="relative -mx-2 overflow-x-auto overscroll-x-contain px-2">
+      <div style={{ minWidth: rows.length * 76 }}>{chart}</div>
+    </div>
   );
 }

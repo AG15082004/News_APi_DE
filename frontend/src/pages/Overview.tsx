@@ -1,4 +1,4 @@
-import { ChevronRight, Gauge, Minus, Newspaper, Radio, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { ChevronRight, Gauge, Minus, Newspaper, Radio, Tags, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArticleDetailDrawer } from '../components/articles/ArticleDetailDrawer';
@@ -34,8 +34,10 @@ export default function Overview() {
   const loading = overview.isLoading && !o;
   const showCategories = Boolean(categories.data?.available);
   const score = o?.overall_sentiment_score;
+  // Distinct named categories in the filtered articles (same data as "Sentiment by Category").
+  const categoryCount = categories.data?.items.filter((c) => c.category !== 'uncategorized').length;
 
-  if (overview.error && !o) {
+  if (overview.error && (!o || overview.isPlaceholderData)) {
     return (
       <Card>
         <ErrorState error={overview.error} onRetry={() => overview.refetch()} />
@@ -44,8 +46,8 @@ export default function Overview() {
   }
 
   return (
-    <div className="space-y-6">
-      <section aria-label="Key metrics" className="stagger grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+    <div className="space-y-4 sm:space-y-6">
+      <section aria-label="Key metrics" className={`stagger grid grid-cols-2 gap-3 sm:gap-4 ${showCategories ? 'md:grid-cols-4 2xl:grid-cols-7' : 'md:grid-cols-3 2xl:grid-cols-6'}`}>
         <KpiCard
           label="Articles"
           icon={Newspaper}
@@ -88,6 +90,16 @@ export default function Overview() {
           loading={loading}
           value={<AnimatedNumber value={o?.unique_sources} format={formatNumber} />}
         />
+        {showCategories && (
+          <KpiCard
+            label="Categories"
+            icon={Tags}
+            tone="accent"
+            loading={categories.isLoading && !categories.data}
+            value={<AnimatedNumber value={categoryCount} format={formatNumber} />}
+            info="Distinct categories among these articles. An article can belong to several categories."
+          />
+        )}
         <KpiCard
           label="Score"
           icon={Gauge}
@@ -96,17 +108,18 @@ export default function Overview() {
           value={<AnimatedNumber value={score} format={(n) => formatScore(n)} />}
           caption="Scale −1 to +1"
           info={SCORE_EXPLANATION}
+          className={showCategories ? 'col-span-2 2xl:col-span-1' : undefined}
         />
       </section>
 
-      <div className="stagger grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="stagger grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
         <Card title="News Volume" subtitle="Articles by publication date" className="lg:col-span-2">
           <DataState query={trends} isEmpty={(d) => d.points.length === 0}>
             {(d) => <VolumeTrendChart points={d.points} />}
           </DataState>
         </Card>
         <Card title="Sentiment Mix">
-          {loading ? (
+          {loading || (overview.isPlaceholderData && o && o.total_articles === 0) ? (
             <Spinner label="Loading sentiment mix" height={260} />
           ) : o && o.positive_articles + o.negative_articles + o.neutral_articles > 0 ? (
             <SentimentDonut
@@ -122,7 +135,7 @@ export default function Overview() {
         </Card>
       </div>
 
-      <div className="stagger grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="stagger grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
         <Card title="Positive vs Negative" subtitle="Articles by publication date">
           <DataState query={trends} isEmpty={(d) => d.points.length === 0}>
             {(d) => <SentimentTrendChart points={d.points} keys={['positive', 'negative']} />}

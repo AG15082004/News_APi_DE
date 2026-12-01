@@ -85,7 +85,7 @@ export default function NewsExplorer() {
   return (
     <div className="space-y-4">
       <Card bodyClassName="p-0">
-        <div className="flex flex-col gap-3 p-5 md:flex-row md:items-center">
+        <div className="flex flex-col gap-3 p-4 sm:p-5 md:flex-row md:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -109,10 +109,10 @@ export default function NewsExplorer() {
             )}
           </div>
           <div className="flex items-center gap-2">
-            <label className="flex items-center gap-2 text-xs text-slate-500">
+            <label className="flex min-w-0 flex-1 items-center gap-2 text-xs text-slate-500 md:flex-none">
               <span className="whitespace-nowrap text-ink-500">Sort by</span>
               <select
-                className="field h-10 w-48 rounded-xl"
+                className="field h-10 w-full rounded-xl md:w-48"
                 value={sortBy}
                 onChange={(e) => updateParams({ sort_by: e.target.value })}
                 aria-label="Sort by"
@@ -126,7 +126,7 @@ export default function NewsExplorer() {
             </label>
             <button
               type="button"
-              className="btn-outline h-10 w-10 rounded-xl p-0"
+              className="btn-outline h-10 w-10 shrink-0 rounded-xl p-0"
               onClick={() => updateParams({ sort_order: sortOrder === 'asc' ? 'desc' : 'asc' })}
               aria-label={sortOrder === 'asc' ? 'Sort descending' : 'Sort ascending'}
               title={sortOrder === 'asc' ? 'Ascending' : 'Descending'}
@@ -136,7 +136,7 @@ export default function NewsExplorer() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between px-6 pb-3 text-[13px] text-ink-500">
+        <div className="flex items-center justify-between px-5 pb-3 text-[13px] text-ink-500 sm:px-6">
           <span aria-live="polite">
             {data ? (
               <>

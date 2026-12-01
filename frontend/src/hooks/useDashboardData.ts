@@ -11,21 +11,31 @@ export const useHealth = () =>
 /** How often an open dashboard re-reads its data from the API (also re-read on tab focus). */
 export const DATA_REFRESH_MS = 60_000;
 
-/** How often an open dashboard checks Fabric for a new pipeline batch (also re-checked on tab focus). */
-export const FRESHNESS_POLL_MS = 60_000;
+/**
+ * How often an open dashboard checks Fabric for a new pipeline batch (also re-checked on tab focus).
+ * The check is one cheap request; it keeps running in background tabs so a dashboard left open on
+ * another tab or screen picks up a new batch without the refresh button.
+ */
+export const FRESHNESS_POLL_MS = 30_000;
 
 export const useFreshness = () =>
   useQuery({
     queryKey: ['freshness'],
     queryFn: ({ signal }) => api.freshness(signal),
     refetchInterval: FRESHNESS_POLL_MS,
+    refetchIntervalInBackground: true,
     refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     staleTime: 0,
     retry: 0,
   });
 
 export const useFilterOptions = () =>
   useQuery({ queryKey: ['filters'], queryFn: ({ signal }) => api.filters(signal), staleTime: 5 * 60_000 });
+
+/** Source/category/country options narrowed to the active filters (so dropdowns match the KPIs). */
+export const useFilterFacets = (f: Filters) =>
+  useQuery({ queryKey: ['facets', f], queryFn: ({ signal }) => api.facets(f, signal), placeholderData: keepPreviousData });
 
 export const useOverview = (f: Filters) =>
   useQuery({ queryKey: ['overview', f], queryFn: ({ signal }) => api.overview(f, signal), placeholderData: keepPreviousData });

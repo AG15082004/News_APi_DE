@@ -64,3 +64,12 @@ class FiltersResponse(BaseModel):
     date_range: DateRange
     total_articles: int
     capabilities: FilterCapabilities
+
+
+class FilterFacetsResponse(BaseModel):
+    """Dropdown options narrowed to the active filters (each list ignores its own filter)."""
+
+    categories: list[FilterOption]
+    sources: list[FilterOption]
+    countries: list[FilterOption]
+    filters: AppliedFilters

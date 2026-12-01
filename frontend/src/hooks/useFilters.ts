@@ -11,6 +11,8 @@ const RANGE_KEY = 'range';
 const URL_KEYS = [...FILTER_KEYS, RANGE_KEY] as const;
 const SENTIMENTS = new Set(['positive', 'negative', 'neutral']);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** Preset used when the URL carries no date filter (what "Clear" returns to). */
+export const DEFAULT_PRESET: DatePreset = 'yesterday';
 
 function readDate(params: URLSearchParams, key: 'start_date' | 'end_date') {
   const value = params.get(key)?.trim();
@@ -21,7 +23,7 @@ function readDate(params: URLSearchParams, key: 'start_date' | 'end_date') {
 function readPreset(params: URLSearchParams): DatePreset {
   const range = params.get(RANGE_KEY);
   if (isDatePreset(range)) return range;
-  return readDate(params, 'start_date') || readDate(params, 'end_date') ? 'custom' : 'yesterday';
+  return readDate(params, 'start_date') || readDate(params, 'end_date') ? 'custom' : DEFAULT_PRESET;
 }
 
 /**
@@ -117,7 +119,8 @@ export function useFilters() {
   }, [update]);
 
   const activeCount =
-    (datePreset !== 'all' ? 1 : 0) +
+    // The default range is not a user filter; counting it kept "Clear" visible while it did nothing.
+    (datePreset !== DEFAULT_PRESET ? 1 : 0) +
     (['category', 'sentiment', 'source', 'country'] as const).filter((k) => filters[k]).length;
 
   return { filters, datePreset, setFilter, setDatePreset, clearFilters, activeCount, params, setParams };

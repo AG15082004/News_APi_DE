@@ -116,3 +116,17 @@ def test_batch_falls_back_to_processed_timestamp_without_batch_column():
 def test_article_queries_return_is_new():
     assert "is_new" in q().article_page(ArticleFilters(), "published_at", "desc", 0, 20).sql.split("FROM filtered")[0][-400:]
     assert "is_new" in q().article_by_id("ab").sql
+
+
+def test_facet_options_drop_nothing_but_apply_given_filters():
+    from datetime import date
+
+    from app.database.queries import ArticleFilters, GoldQueries
+
+    q = GoldQueries("dbo.t", has_categories_json=True)
+    f = ArticleFilters(start_date=date(2026, 11, 30), end_date=date(2026, 11, 30), category="business", country="in")
+    src = q.facet_options(f, "source")
+    assert "GROUP BY source_name" in src.sql
+    assert "business" in src.params and "in" in src.params
+    assert "OPENJSON(f.categories_json)" in q.facet_options(f, "category").sql
+    assert "source_country" in q.facet_options(f, "country").sql

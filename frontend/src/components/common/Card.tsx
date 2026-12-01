@@ -21,10 +21,10 @@ export function Card({ title, subtitle, info, actions, children, className, body
       )}
     >
       {(title || actions) && (
-        <header className="flex items-start justify-between gap-3 px-6 pb-1 pt-5">
+        <header className="flex items-start justify-between gap-3 px-5 pb-1 pt-4 sm:px-6 sm:pt-5">
           <div className="min-w-0">
             {title && (
-              <h2 className="flex items-center gap-1.5 font-display text-[17px] font-semibold text-ink-900">
+              <h2 className="flex items-center gap-1.5 font-display text-[16px] font-semibold text-ink-900 sm:text-[17px]">
                 {title}
                 {info && <InfoTip text={info} />}
               </h2>
@@ -34,7 +34,7 @@ export function Card({ title, subtitle, info, actions, children, className, body
           {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </header>
       )}
-      <div className={clsx('min-w-0 flex-1 px-6 pb-6 pt-4', bodyClassName)}>{children}</div>
+      <div className={clsx('min-w-0 flex-1 px-5 pb-5 pt-3 sm:px-6 sm:pb-6 sm:pt-4', bodyClassName)}>{children}</div>
     </section>
   );
 }

@@ -3,6 +3,8 @@ import type { ArticleSummary } from '../../types/api';
 import { formatDate, formatProbability, safeUrl } from '../../utils/format';
 import { CategoryChips, ConfidenceBadge, NewBadge, SentimentBadge } from '../common/Badges';
 import { EmptyState } from '../common/States';
+import { useIsCompact } from '../../hooks/useMediaQuery';
+import { ArticleCardList } from './ArticleCardList';
 
 /** Latest articles: compact table for the overview page. */
 export function LatestArticlesTable({
@@ -14,9 +16,11 @@ export function LatestArticlesTable({
   showCategories: boolean;
   onSelect: (a: ArticleSummary) => void;
 }) {
+  const compact = useIsCompact();
   if (!items.length) return <EmptyState compact />;
+  if (compact) return <ArticleCardList items={items} onSelect={onSelect} showCategories={showCategories} />;
   return (
-    <div className="-mx-6 overflow-x-auto">
+    <div className="relative -mx-5 overflow-x-auto overscroll-x-contain sm:-mx-6">
       <table className="w-full min-w-[760px] text-left text-[13px]">
         <thead className="border-y border-black/[0.06] text-xs font-medium text-ink-500">
           <tr>

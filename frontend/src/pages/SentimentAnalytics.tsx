@@ -72,8 +72,8 @@ export default function SentimentAnalytics() {
   const pct = (n: number | null | undefined) => formatProbability(n);
 
   return (
-    <div className="space-y-6">
-      <section aria-label="Confidence metrics" className="stagger grid grid-cols-2 gap-4 xl:grid-cols-4">
+    <div className="space-y-4 sm:space-y-6">
+      <section aria-label="Confidence metrics" className="stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <KpiCard
           label="Positive Confidence"
           icon={ThumbsUp}
@@ -110,7 +110,7 @@ export default function SentimentAnalytics() {
         />
       </section>
 
-      <div className="stagger grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="stagger grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
         <Card
           title="Sentiment Over Time"
           className="lg:col-span-2"
@@ -140,7 +140,7 @@ export default function SentimentAnalytics() {
       </div>
 
       {showCategories && (
-        <div className="stagger grid grid-cols-1 gap-6 lg:grid-cols-5">
+        <div className="stagger grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-5">
           <Card title="Category Comparison" subtitle="Share of each sentiment" className="lg:col-span-3">
             <DataState query={categories} isEmpty={(d) => d.items.length === 0}>
               {(d) => <SentimentBreakdownChart mode="percent" data={d.items.map((i) => ({ ...i, label: titleCase(i.category) }))} />}
@@ -161,7 +161,7 @@ export default function SentimentAnalytics() {
         </div>
       )}
 
-      <div className="stagger grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="stagger grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
         <Card title="Most Positive">
           <DataState query={confidence} skeleton={<ListLoader />}>
             {(d) => (

@@ -3,6 +3,8 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink } from 'lucide-react';
 import type { ArticleSummary, SortBy, SortOrder } from '../../types/api';
 import { countryName, formatDate, formatProbability, safeUrl } from '../../utils/format';
 import { CategoryChips, NewBadge, SentimentBadge } from '../common/Badges';
+import { useIsCompact } from '../../hooks/useMediaQuery';
+import { ArticleCardList } from './ArticleCardList';
 
 interface Props {
   items: ArticleSummary[];
@@ -32,7 +34,7 @@ function SortHeader({
   const active = sortBy === column;
   const Icon = !active ? ArrowUpDown : sortOrder === 'asc' ? ArrowUp : ArrowDown;
   return (
-    <th scope="col" aria-sort={active ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'} className={clsx('px-3 py-2.5 font-medium', align === 'right' && 'text-right')}>
+    <th scope="col" aria-sort={active ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'} className={clsx('px-3 py-2.5 font-bold', align === 'right' && 'text-right')}>
       <button
         type="button"
         onClick={() => onSort(column)}
@@ -47,15 +49,23 @@ function SortHeader({
 
 export function ArticleTable({ items, sortBy, sortOrder, onSort, onSelect, showCategories, dimmed }: Props) {
   const sortProps = { sortBy, sortOrder, onSort };
+  // Sorting stays available on phones through the page's "Sort by" control.
+  if (useIsCompact()) {
+    return (
+      <div className={clsx('px-5 transition-opacity', dimmed && 'opacity-60')}>
+        <ArticleCardList items={items} onSelect={onSelect} showCategories={showCategories} showCountry />
+      </div>
+    );
+  }
   return (
-    <div className={clsx('overflow-x-auto transition-opacity', dimmed && 'opacity-60')}>
+    <div className={clsx('relative overflow-x-auto overscroll-x-contain transition-opacity', dimmed && 'opacity-60')}>
       <table className="w-full min-w-[1040px] text-left text-[13px]">
-        <thead className="border-y border-black/[0.06] text-xs font-medium text-ink-500">
+        <thead className="border-y border-black/[0.06] text-xs font-medium text-black">
           <tr>
             <SortHeader label="Title" column="title" {...sortProps} />
             <SortHeader label="Source" column="source_name" {...sortProps} />
             {showCategories && <th scope="col" className="px-3 py-2.5">Category</th>}
-            <th scope="col" className="px-3 py-2.5">Country</th>
+            <th scope="col" className="px-3 py-2.5 ">Country</th>
             <SortHeader label="Published" column="published_at" {...sortProps} />
             <th scope="col" className="px-3 py-2.5">Sentiment</th>
             <SortHeader label="Positive" column="positive_score" align="right" {...sortProps} />

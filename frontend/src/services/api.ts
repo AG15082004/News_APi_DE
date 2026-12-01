@@ -6,6 +6,7 @@ import type {
   CategoriesResponse,
   ConfidenceResponse,
   Filters,
+  FilterFacetsResponse,
   FiltersResponse,
   FreshnessResponse,
   Granularity,
@@ -110,6 +111,7 @@ export interface ArticleQuery extends Filters {
 export const api = {
   health: (signal?: AbortSignal) => request<HealthResponse>('/health', {}, signal),
   filters: (signal?: AbortSignal) => request<FiltersResponse>('/filters', {}, signal),
+  facets: (f: Filters, signal?: AbortSignal) => request<FilterFacetsResponse>('/filters/facets', { ...f }, signal),
   /** `refresh` makes the API drop its short-lived caches first (used by the refresh button). */
   freshness: (signal?: AbortSignal, refresh = false) =>
     request<FreshnessResponse>('/dashboard/freshness', { refresh: refresh || undefined }, signal),

@@ -23,6 +23,10 @@ class TTLCache:
         self.max_entries = max_entries
         self._data: dict[Any, tuple[float, Any]] = {}
         self._lock = threading.Lock()
+        # Bumped by clear(). A value computed from data read before a clear (e.g. a slow query that
+        # started before a new pipeline batch was detected) must not be stored after it, or stale
+        # results would be served for a full TTL even though the cache was just invalidated.
+        self._generation = 0
 
     def get_or_set(self, key: Any, factory: Callable[[], Any]) -> Any:
         if self.ttl <= 0:
@@ -32,8 +36,11 @@ class TTLCache:
             hit = self._data.get(key)
             if hit and hit[0] > now:
                 return hit[1]
+            generation = self._generation
         value = factory()  # computed outside the lock; a rare duplicate query is acceptable
         with self._lock:
+            if generation != self._generation:
+                return value  # cache was cleared while computing: return, but don't cache, possibly stale data
             if len(self._data) >= self.max_entries:
                 for expired in [k for k, (exp, _) in self._data.items() if exp <= now] or list(self._data)[:64]:
                     self._data.pop(expired, None)
@@ -43,6 +50,7 @@ class TTLCache:
     def clear(self) -> None:
         with self._lock:
             self._data.clear()
+            self._generation += 1
 
 
 class GoldRepository:
@@ -73,7 +81,8 @@ class GoldRepository:
         self.cache = TTLCache(settings.cache_ttl_seconds)
         self._schema_cache = TTLCache(settings.schema_cache_ttl_seconds, max_entries=4)
         # Freshness checks are cheap but shared by every open tab; collapse them to one query per window.
-        self.freshness_cache = TTLCache(min(settings.cache_ttl_seconds, 30), max_entries=4)
+        # Kept short so a new pipeline batch is detected within ~15 s of the dashboard's next poll.
+        self.freshness_cache = TTLCache(min(settings.cache_ttl_seconds, 15), max_entries=4)
         self._data_version: str | None = None
         self._version_lock = threading.Lock()
         # Gold `categories` read from OneLake (used when the table has no categories_json column).
