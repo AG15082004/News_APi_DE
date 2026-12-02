@@ -111,6 +111,11 @@ class Database:
                 attrs_before=attrs or None,
                 timeout=self._settings.db_login_timeout_seconds,
                 readonly=True,
+                # Fabric runs every session under SNAPSHOT isolation. Without autocommit, pyodbc's first
+                # SELECT opens a transaction that is never closed, so a pooled connection keeps reading the
+                # data as of that moment and new pipeline batches never appear while the dashboard is in use.
+                # Autocommit makes each read its own transaction, always seeing the latest committed data.
+                autocommit=True,
             )
         except pyodbc.InterfaceError as exc:
             state = _sqlstate(exc)

@@ -234,6 +234,15 @@ def test_idle_connections_are_discarded():
     assert connect.call_count == 2 and first.closed
 
 
+def test_connections_use_autocommit_so_reads_see_new_batches():
+    """Fabric uses SNAPSHOT isolation: an open implicit transaction would pin a pooled connection to old data."""
+    db = Database(make_settings(), token_provider=_FakeTokens())
+    with patch("app.database.connection.pyodbc.connect", return_value=_ScriptedConn(ok_calls=1)) as connect:
+        db.fetch_all("SELECT 1 AS ok")
+    assert connect.call_args.kwargs["autocommit"] is True
+    assert connect.call_args.kwargs["readonly"] is True
+
+
 def test_ttl_cache_does_not_store_values_computed_across_a_clear():
     """A slow query that started before a new batch was detected must not repopulate the cache."""
     from app.services.repository import TTLCache
