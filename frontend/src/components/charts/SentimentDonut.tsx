@@ -37,6 +37,8 @@ export function SentimentDonut({ data, height = 220 }: { data: DonutDatum[]; hei
                 ))}
             </Pie>
             <Tooltip
+              // Keep the tooltip above the centered total, which is absolutely positioned after the chart.
+              wrapperStyle={{ zIndex: 20 }}
               content={
                 <ChartTooltip
                   valueFormatter={(v) => `${formatNumber(v)} (${formatPercent(total ? (v * 100) / total : 0)})`}
